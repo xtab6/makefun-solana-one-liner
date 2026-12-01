@@ -37,9 +37,21 @@ def main() -> int:
 
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     path = os.path.join(out_dir, "entry.txt")
-    # Write exactly the line: no trailing newline, UTF-8.
-    with open(path, "w", encoding="utf-8", newline="") as f:
+    # Write exactly the line, atomically: temp file in the same directory,
+    # then rename, so a reader never sees a half-written entry.
+    tmp_path = path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8", newline="") as f:
         f.write(LINE)
+    os.replace(tmp_path, path)
+    # Verify by reading the file back: byte-identical to the line, no
+    # trailing newline, valid UTF-8. A mismatch means the entry is not
+    # what the gate would judge, so fail loudly instead of passing on.
+    with open(path, "rb") as f:
+        written = f.read()
+    if written.decode("utf-8") != LINE:
+        print("entry.txt does not match the entry line after write",
+              file=sys.stderr)
+        return 1
     return 0
 
 
